@@ -36,6 +36,42 @@ Me and the prize: the board shows 0.9978 at roughly rank 200 of 6,509 on this wi
 expected and is not the number that matters — this score is a single sample of a distribution whose
 median is 0.99775 and whose top-3 rate is 35%.
 
+## What the winners of the real BTC competitions actually did
+
+The eight resolved make.fun `bars-replay` BTC races publish their final leaderboards, so the shape of a
+winning entry is not a matter of opinion. Over their **60 paid places**, the trade count is:
+
+| trades | 1 | **2** | 3 | 4 | 5 | 6 | 8 |
+|---|---|---|---|---|---|---|---|
+| paid places | 8 | **31** | 2 | 14 | 1 | 2 | 2 |
+
+One round trip — a single buy and a single sell — is the most common paid shape by a factor of two. Their
+drawdowns ran 0.43%–2.06% against returns of 1.4%–4.7%. The 2-trade winners in the 2026-11-23 race all
+show an identical 1.434% drawdown, which means they took the *same* trade: there was one good entry and
+the field found it. That is the same shape this bot uses, and it is the strongest independent evidence
+that the shape is right.
+
+What it also shows is why the shape cannot be tuned further: those races were scored on `return` with a
+25% drawdown gate, and every one of them trended. This competition scores `F × (1 − D)` with no gate, and
+over 66 real 72-hour windows ETH rose in exactly 32 — a coin flip, with a median 72-hour move of
+**−0.071%**. A larger stake is only paid when the window rises, and whether it rises is not knowable.
+
+## Signals tested and rejected
+
+Each of these looked real on one sample and died on a wider one. None is in the bot.
+
+| signal | in-sample | out of sample |
+|---|---|---|
+| Trend-following (SMA-60 gate, 6% stop) | 0.94987 on practice | 0.9514 mean on 66 real windows, below cash |
+| Fill-gap reversion (`corr(gap, return)` −0.21/−0.28/−0.13) | gap +0.00080% after a down candle | 0.997748 vs 0.997843 blind, worst window 0.992250 vs 0.996177 |
+| 72-hour regime persistence | — | corr(prior, next) −0.085 / +0.032 / −0.071, all zero |
+| Entry-hour volatility seasonality | 2.19x quietest-to-busiest | excess over fee ceiling 0.124% at the quiet hour vs 0.121% at step 30 |
+
+Also measured and rejected: picking the strongest riser (33% vs 48% P(top-3)); picking the calmest asset
+(0.99725 vs 0.99780); trailing stops from 0.1% to 1% (all ≤ the recovering-close rule); requiring a
++0.05%, +0.10% or +0.20% profit before selling (all below 0.997843); more than one cycle (35% → 29% → 6%
+→ 0% at 1, 2, 4, 8 cycles); and every stake above 20% (33% → 29% P(top-3), 50% → 26%, 75% → 15%, 100% → 6%).
+
 ## Why this bot trades at all
 
 The rules leave exactly one reason to trade:
