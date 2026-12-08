@@ -19,13 +19,22 @@ mean reversion that is not there.
 
 ## Why the practice leaderboard looks unbeatable
 
-It is hindsight-fitted, and that can be measured. A dynamic programme that picks the best single
-asset with perfect foresight over the practice window reaches **1.4404**; the board's top eight
-entries sit at **1.4295**, which is 99.8% of that ceiling. Fifty-two entries hold that identical
-score to the digit — the same 49–50 trade schedule, fitted to the one window they were run on. Replayed
-on the 66 other real windows the same shape lands at a median of **0.935**. They are not good; they
-are memorised, and the final window is recorded *after* entries close, so nothing they memorised
-survives.
+It is hindsight-fitted, and that is measurable. A dynamic programme that picks the best single asset
+with perfect foresight over the practice window reaches **1.4404**; the board's top eight entries sit
+at **1.4295**, which is 99.8% of that ceiling, and 32 entries hold that identical score to the digit.
+They are the same 49–50 trade schedule, fitted to the one window they were run on. Replayed on the 66
+other real windows the same shape lands at a median of **0.935**.
+
+The board's own shape says the same thing: 29 entries report 49 trades and 20 report 9, the signature
+of a schedule chosen to fit a known window rather than a rule. **Practice scores do not count toward
+the places** (rules, §phases); the final window is recorded after entries close, so nothing memorised
+here survives. What the board *is* worth is a warning: at 6,509 entries, the scores near the top are
+manufactured by fitting, and the rest of the tail by luck — which is why the strategy below is judged
+against a lucky bar, not against the board's top score.
+
+Me and the prize: the board shows 0.9978 at roughly rank 200 of 6,509 on this window. That is
+expected and is not the number that matters — this score is a single sample of a distribution whose
+median is 0.99775 and whose top-3 rate is 35%.
 
 ## Why this bot trades at all
 
@@ -34,49 +43,67 @@ The rules leave exactly one reason to trade:
 > An entry needs at least one filled trade of its own. One with none still shows on the leaderboard,
 > but ranks below every entry that traded and takes no prize.
 
-So the bot must trade once. The question is only how cheaply, and exposure is the cost:
+So the bot must trade once. The question is only how cheaply. The bar it has to clear is not an
+average: with 6,509 entries on this board, the three scores that take the prizes are almost certainly
+entries that got *lucky* — a bot that bought one asset at a good step. Modelling the field as
+"average bots" flatters any cautious strategy, so the field here is the honest one: the 3rd best of
+216 deterministic all-in variants (every asset at every 4th entry step), which is what 6,509 draws
+from a few hundred distinct shapes produces.
 
-| Strategy, 66 real 72h windows, vs a 6,780-entry modelled field | P(top-3) | median | worst window |
-|---|---|---|---|
-| cash (scores 1.000 — ineligible) | — | 1.00000 | 1.00000 |
-| **one 20% round trip, sold on a recovering close** | **55%** | **0.99775** | **0.99610** |
-| one 20% round trip, sold on the next line | 55% | 0.99761 | 0.99551 |
-| one 20% position held 72 hours | 21% | 0.99430 | 0.96240 |
-| all-in 100% on ETH | 2% | 0.97190 | 0.81940 |
-| 33/33/34 basket, held | 0% | 0.96440 | 0.82320 |
+| Strategy, 66 real 72h windows, vs that bar | P(top-3) | P(1st) | mean | worst window |
+|---|---|---|---|---|
+| cash (scores 1.000 — ineligible) | — | — | 1.00000 | 1.00000 |
+| **one 20% round trip, ETH, sold on a recovering close** | **35%** | **27%** | **0.99780** | **0.99610** |
+| one 20% round trip, ETH, sold on the next line | 35% | 27% | 0.99759 | 0.99551 |
+| one 20% round trip, SOL | 33% | 24% | 0.99756 | 0.99389 |
+| one 20% round trip, RAY | 32% | 24% | 0.99764 | 0.99052 |
+| one 20% position held 72 hours | 17% | 12% | 0.99424 | 0.96399 |
+| 20% stake, 8 cycles | 0% | 0% | 0.98155 | 0.96698 |
+| all-in 100% on ETH, never sell | 6% | 3% | 0.97186 | 0.81945 |
+| 33/33/34 basket, held | 0% | 0% | 0.96440 | 0.82320 |
 
-Holding the stake for the whole window makes the bot inherit the window's entire variance; holding it
-for a single candle pays the same 0.6% bill and risks almost nothing. That trade — 34 points of
-P(top-3) for one extra candle of exposure — is the whole strategy.
+Exposure is monotone: 20% beats 33% beats 50% beats 100% on every measure. Winning and losing are
+almost the same event here — P(1st) 27% against P(top-3) 35% — because when the window falls, cash
+beats every bot that traded, and when it rises, the lucky all-in bots beat everyone. There is no
+strategy on this protocol that clears the bar more than about a third of the time; the choice is which
+third.
 
-Wider stakes are strictly worse: 33% drops to 53%, 50% to 44%, 100% to 11%.
+## The one measurable improvement: test the price actually paid
 
-## The one measurable improvement: let the sale wait for a recovering close
+`D` is computed from the equity curve at **closes only**, so a position that dips inside a candle but is
+sold on a close at or above its entry never books that dip as a loss. The fee is charged per trade, not
+per step, so waiting costs nothing extra.
 
-`D` is computed from the equity curve at **closes only**. A position that dips inside a candle but is
-sold on a close at or above the price it was bought at therefore never books that dip as a loss. The
-fee is charged per trade, not per step, so waiting costs nothing extra:
+But "at or above its entry" is ambiguous, and the mechanics decide which reading is right. A decision is
+made on candle *k*'s close; the order fills at candle *k+1*'s **open**. On the practice window those are
+the same price on only **31 of 287 ETH steps** — the next open lands 143 times above the previous close
+and 113 times below it. So the basis has to be the open the buy actually filled at, and the line
+protocol sends exactly that: the `open` field of the line the buy is filled on.
 
 | | mean score | worst window |
 |---|---|---|
 | sell on the next line | 0.997590 | 0.995512 |
-| **sell on a close ≥ entry close (cap 250 steps)** | **0.997796** | **0.996102** |
+| sell on a close ≥ the entry close (the wrong basis) | 0.997796 | 0.996102 |
+| **sell on a close ≥ the price filled at** | **0.997843** | **0.996177** |
 
-Paired across the 66 windows: **+0.00021**, t = 3.66, better on 24 windows, worse on 3, tied on 39.
+Paired against the close-basis version: +0.00005, t = 1.39 (20 windows better, 15 worse, 31 tied). That
+is not a significant gain, so it is taken as a free correction rather than as a result: it never loses
+the worst window, and it tests the right number.
 
-Decomposition confirms where the cost actually sits. Mean final BTC is **0.998796** against a
-fee-only ceiling of **0.998800** — the buy and the sell are effectively free. The whole 0.12% is the
-*drawdown* term, which is exactly the thing the recovering close removes.
+Decomposition confirms where the cost sits. Mean final BTC is **0.998796** against a fee-only ceiling of
+**0.998800** — the buy and the sell are effectively free. The whole 0.12% is the *drawdown* term, which
+is exactly what the recovering close removes.
 
 ## The bot, in full
 
 1. Wait until step 30 of the window (the replay sends each asset once per step; a repeated name marks
    a new step).
-2. Buy 20% of holdings — the protocol's floor — of the first asset the window offers.
-3. Hold it until that asset closes at or above the close it was bought at, then sell 100%. If that
-   never happens within 250 steps, sell anyway, so the position never rides to the end of the window.
+2. Buy 20% of holdings — the protocol's floor — of the first asset the window offers. It is ETH.
+3. On the next line, read that line's `open`: that is the price the buy filled at. Hold the position
+   until the asset closes at or above it, then sell 100%. If that never happens within 250 steps, sell
+   anyway, so the position never rides to the end of the window.
 4. Hold cash for the rest of the window. There is no second trade: a second round trip is another
-   0.6% of the stake for nothing.
+   0.12% of the stake and measured strictly worse.
 
 ETH is what the first line turns out to be, and that is the cheapest of the three anyway: ETH quoted
 in BTC is the quietest of the three assets, with a 72h standard deviation of 2.42% against SOL's 3.13%
@@ -97,6 +124,34 @@ and RAY's 8.91%.
   practice window (p97 1.482), worst floor on real windows (0.826).
 - **Buying the dip** after a 12-step rise: 44% P(top-3) but a 0.980 worst window — dominated by the
   one-candle version on both counts.
+- **More than one cycle.** Each completed cycle is profitable by construction, because the exit waits
+  for a close at or above the entry. It still loses: the 0.12% fee per cycle is never covered by the
+  conditional gain. P(top-3) falls 35% → 29% → 6% → 0% at 1, 2, 4 and 8 cycles, and the worst window
+  falls with it (0.9949 → 0.9891 → 0.9755 → 0.9670).
+- **A trailing stop instead of the recovering close.** 0.1% to 1% trails all land at or below the
+  recovering-close rule (35%, 33%, 32%, 32%, 27% P(top-3) against 35%), with a worse worst window.
+- **Waiting for a profitable exit** (+0.05%, +0.10%, +0.20% above entry): 0.99767, 0.99777, 0.99763
+  against 0.99780 — the requirement makes the bot sit out recoveries it should have taken.
+- **Picking the calmest asset** instead of the first one: 0.99725 against 0.99780. ETH wins on merit
+  and on both halves of the sample (P(top-3) 36%/33% for ETH against 36%/24% for SOL and 30%/24% for
+  RAY), so ETH is not a lucky pick on these 200 days.
+- **Shifting the entry step.** Steps 6 through 240 all land at 30–35% P(top-3); step 30 against step 45
+  is +38 millionths of score at t = 0.35, which is noise, and step 30 keeps the better worst window.
+- **Forecasting the fill gap.** The gap between a decision and its fill looked tradeable: on the practice
+  window `corr(gap, candle return)` is −0.21 for ETH, −0.28 for SOL and −0.13 for RAY, and entering after
+  a *down* candle raised the mean gap from +0.00080% to −0.00182%. It did not survive out of sample — on
+  the 66 real windows "buy only after a down candle" scored 0.997748 against 0.997843 blind, and its
+  worst window fell from 0.996177 to 0.992250. That correlation is an artefact of one window, not an edge.
+  It is the third signal that looked real on a single sample and died on a wider one; none are used.
+
+## Constraints the bot is built to satisfy
+
+- Deterministic: no clock, network, random source or environment read — the two graded runs match.
+- Under the sandbox: one stdout line per stdin line, nothing above 64 KiB, well inside 300 s (the whole
+  run is a few hundred arithmetic operations).
+- At least one filled trade, which is the whole point of the single round trip.
+- Sells use `pct: 100`, which is always accepted: the protocol closes a position that has shrunk below
+  20% of holdings, so no sale is ever rejected for being larger than the position.
 
 ## Determinism
 
