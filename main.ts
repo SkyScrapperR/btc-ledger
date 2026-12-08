@@ -38,6 +38,13 @@ const ENTRY_DELAY = 3;
  */
 const RISE_N = 12;
 
+/**
+ * The most steps the bot will wait for an asset to turn up before it takes the least-bad one anyway.
+ * Without this a window that opens in a slide would leave the bot with no trade and no place; with it
+ * the bot always clears the bar, which is the one thing the rules make pay.
+ */
+const PATIENCE = 96;
+
 interface AssetState {
   hist: bigint[];
 }
@@ -92,8 +99,14 @@ function decide(line: string): object {
   if (finished || steps < ENTRY_DELAY) return { action: 'hold' };
 
   // Not a forecast: any asset that has not fallen over RISE_N closes is enough to carry the stake.
+  // Past PATIENCE, take anything that is still reachable, because eligibility pays and nothing else does.
+  if (s.hist.length >= RISE_N + 1 && c > s.hist[s.hist.length - 1 - RISE_N]!) {
+    held = asset;
+    peak = c;
+    return { action: 'buy', pct: STAKE_PCT };
+  }
+  if (steps < PATIENCE) return { action: 'hold' };
   if (s.hist.length < RISE_N + 1) return { action: 'hold' };
-  if (c <= s.hist[s.hist.length - 1 - RISE_N]!) return { action: 'hold' };
 
   held = asset;
   peak = c;
