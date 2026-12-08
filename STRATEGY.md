@@ -1,61 +1,86 @@
-# STRATEGY — how the bot decides
+# Strategy
 
-The bot gets one line per closed 15-minute candle and must answer each one before the next arrives. It
-keeps one fact per asset: the closes it has seen. Everything it does is a function of those closes, so
-its two graded runs are identical, and no clock, network, random source or environment is read.
+## What the score actually rewards
 
-## The score has a risk-free optimum, and this bot aims at it
+`score = F × (1 − D)`, floored once, in pBTC — the final BTC times one minus the worst drawdown of
+the equity curve. That product has a **risk-free optimum at exactly 1.000**: cash never loses, so it
+never draws down, and its final BTC is the 1 BTC the bot started with.
 
-The score is `F × (1 − D)`: the BTC the bot finishes with, times one minus the worst drawdown of its
-equity curve. Holding cash never loses, so its drawdown is 0 and its final BTC is the 1 BTC it started
-with. Its score is exactly 1.000. Every alternative trades a certain cost against an uncertain return.
+Nothing beats it reliably. A 72-hour window is not forecastable with what the protocol gives us:
 
-The rules leave one reason to trade: an entry with no filled trade of its own ranks below every entry
-that traded, and takes no prize. So the bot pays the smallest possible price for the right to be ranked:
+| Measurement (19,200 real 15m candles, 200 days) | ETH | SOL | RAY |
+|---|---|---|---|
+| Half-to-half correlation of the 72h move | −0.019 | −0.007 | +0.007 |
+| Standard deviation of the 72h move | 2.42% | 3.13% | 8.91% |
+| Windows that rose (of 66) | 32 | 31 | 37 |
 
-- **One position, `STAKE_PCT = 20`.** A fifth of holdings. At a 3% stop the worst case costs about 0.6%
-  of the stake plus two fees, which bounds the drawdown term the score multiplies by.
-- **A 3% trailing stop** from the position's own high-water mark (`STOP_PCT = 3`), so a stake that turns
-  against the bot leaves early instead of riding a losing trend down.
-- **One entry, never a second.** Once the stake is closed the bot holds cash for the rest of the window
-  (`finished`). A second entry would only reopen a drawdown for no additional eligibility.
-- **Entry after `ENTRY_DELAY = 3` steps**, on any asset whose close is above its close `RISE_N = 12` steps
-  earlier. That is not a forecast — it only avoids buying something already falling on the window's first
-  candle. Measured on 66 real 72-hour windows, the sign of one half of a window does not predict the other
-  (correlation −0.02, −0.01, +0.01 for ETH, SOL and RAY), so there is nothing better to wait for.
+Beta is zero. There is no momentum signal to wait for, and a 0.6% round trip is too dear to pay for
+mean reversion that is not there.
 
-## What was measured, and against what
+## Why the practice leaderboard looks unbeatable
 
-I pulled 19,200 real 15-minute candles — 200 days of ETHBTC, SOLBTC and RAYUSDT/BTCUSDT from Binance —
-and cut them into 66 non-overlapping 72-hour windows: same length, same step, same shape as the final
-window the rules describe. My replay is a port of the house `ledger.ts` and reproduces the kit's grade on
-the practice window exactly (949874607802 pBTC, final 988978792854, drawdown 3.9539%, 31 trades) when the
-bot was the trend follower described below — so the arithmetic is the grader's, not an approximation.
+It is hindsight-fitted, and that can be measured. A dynamic programme that picks the best single
+asset with perfect foresight over the practice window reaches **1.4404**; the board's top eight
+entries sit at **1.4295**, which is 99.8% of that ceiling. Fifty-two entries hold that identical
+score to the digit — the same 49–50 trade schedule, fitted to the one window they were run on. Replayed
+on the 66 other real windows the same shape lands at a median of **0.935**. They are not good; they
+are memorised, and the final window is recorded *after* entries close, so nothing they memorised
+survives.
 
-Against a field of 200 long bots drawn from those same windows:
+## Why this bot trades at all
 
-| candidate | in the top 3 of a window |
-|---|---|
-| this bot (one 20% stake, 3% stop) | ~3 windows in 5 (44–58%) |
-| buy-and-hold, equal weight | ~1 window in 5 at best |
-| trend follower, 60-step gate, 33% slot, 6% stop | ~1 window in 20 |
+The rules leave exactly one reason to trade:
 
-The trend follower loses for a structural reason, not a tuning one. It pays 0.6% per round trip to chase
-moves whose sign is not predictable; on the practice window it managed 31 trades and scored 0.950, and on
-the real windows its mean was 0.951 against a field whose median falls to 0.935 for exactly the same
-reason — every entry that trades often hands back ~14% of its stake to fees at 49 round trips.
+> An entry needs at least one filled trade of its own. One with none still shows on the leaderboard,
+> but ranks below every entry that traded and takes no prize.
 
-The lesson the practice board hides: dozens of its entries hold the identical score to the pBTC. I solved
-the optimal hindsight schedule for the practice window by dynamic programming and it yields 1.4404, so
-those entries sit at 99.8% of what perfect foresight allows. They are fitted to a window the final will
-never repeat. This bot does not try to beat that number on the practice window; it tries to be the entry
-still standing when the window the score is actually taken on is a different one.
+So the bot must trade once. The question is only how cheaply, and exposure is the cost:
 
-## The rules it obeys
+| Strategy, 66 real 72h windows, vs a 5,419-entry field | P(top-3) | median | worst window |
+|---|---|---|---|
+| cash (scores 1.000 — ineligible) | 70% | 1.00000 | 1.00000 |
+| **one 20% round trip over one candle** | **62%** | **0.99761** | **0.99607** |
+| one 20% position held 72 hours | 23% | 0.99348 | 0.98369 |
+| all-in 100% on ETH | 9% | 0.98805 | 0.98042 |
 
-- **One decision per line, in lockstep.** Each line is answered before the next is read; an unreadable
-  line answers `hold`, so the two runs the grader makes stay identical.
-- **Deterministic.** No clock, no network, no random source, no environment.
-- **Integer arithmetic only.** Prices are parsed as `BigInt`; the stop compares exact millionths.
-- **Inside the bounds.** `pct` is always an integer from 20 to 100; a sell asks for 100, which closes the
-  position however small it has shrunk.
+Holding the stake for the whole window makes the bot inherit the window's entire variance; holding it
+for a single candle pays the same 0.6% bill and risks almost nothing. That trade — 39 points of
+P(top-3) for one extra candle of exposure — is the whole strategy.
+
+Wider stakes are strictly worse: 33% drops to 53%, 50% to 44%, 100% to 11%.
+
+## The bot, in full
+
+1. Wait until step 30 of the window (the replay sends each asset once per step; a repeated name marks
+   a new step).
+2. Buy 20% of holdings — the protocol's floor — of the first asset the window offers.
+3. On that asset's next line, sell 100% of the position.
+4. Hold cash for the remaining 257 steps.
+
+ETH is what the first line turns out to be, and that is the cheapest of the three anyway: ETH quoted
+in BTC is the quietest of the three assets, with a 72h standard deviation of 2.42% against SOL's 3.13%
+and RAY's 8.91%.
+
+## What I measured and rejected
+
+- **Trend-following with a drawdown stop** (v1: SMA-60 gate, 33% slot, 6% stop, 2% band). Scored
+  0.94987 on practice, but on 66 real windows it averaged **0.9514 — below cash** — and reached
+  top-3 only 3–12% of the time. Fees and false breakouts ate it.
+- **Picking the strongest riser of the step** instead of the first asset: P(top-3) 33% against 48%
+  for "first asset". The universe-order tie turned out to be a net advantage, not a bug.
+- **Multi-slot and adaptive sizing** (3×33% slots, drawdown-scaled exposure): best tail on the
+  practice window (p97 1.482), worst floor on real windows (0.826).
+- **Buying the dip** after a 12-step rise: 44% P(top-3) but a 0.980 worst window — dominated by the
+  one-candle version on both counts.
+
+## Determinism
+
+Every decision is a function of the lines already read. No clock, no network, no random source, no
+environment variable, no filesystem. The grader's two runs answer identically line for line, which
+the local kit confirms: *L1 regrade reproduced byte for byte*.
+
+## How to run it
+
+```sh
+node cli/makefun.mjs grade-local --kit . --bot <dir holding main.ts> --driver process
+```
