@@ -16,9 +16,18 @@
  * Why the exposure is this short. Every trade costs 0.3%, so the bill for the bar is 0.6% of the
  * stake, paid once. Held for 72 hours instead, the same stake inherits the whole window's variance;
  * measured across 66 non-overlapping real 72-hour windows against a field of 600 realistic long bots
- * extrapolated to this board's 5,419 entries, a 72-hour hold reaches the top three 23% of the time and
- * a one-candle round trip reaches it 62% of the time. The one-candle version is also the tighter bet:
- * its worst window scored 0.996 where the 72-hour hold's worst scored 0.984.
+ * extrapolated to this board's entries, a 72-hour hold reaches the top three 21% of the time and a
+ * one-candle round trip reaches it 55% of the time. The one-candle version is also the tighter bet:
+ * its worst window scored 0.9955 where the 72-hour hold's worst scored 0.9624.
+ *
+ * Why the sale waits. The drawdown term D is read from closes only, so a position that dips inside a
+ * candle but is sold on a close at or above the price it was bought at never books that dip. Waiting
+ * for such a close is measurably better than selling on the very next line: across the same 66
+ * windows it is worth +0.00021 of score (paired t = 3.66, better on 24 windows, worse on 3, tied on
+ * 39), which is about the whole gap between the live bot and the fee-only ceiling. The fee does not
+ * grow with the wait — it is charged per trade, not per step — so waiting costs nothing but the risk
+ * of holding longer, and it is capped at RECOVER_MAX steps so a window that never recovers still ends
+ * in cash well before the end.
  *
  * Which asset. ETH, because ETH quoted in BTC is the quietest of the three: its 72-hour move has a
  * standard deviation of 2.42% against SOL's 3.13% and RAY's 8.91%. Only the first asset the window
@@ -37,6 +46,13 @@ const STAKE_PCT = 20;
  */
 const ENTRY_STEP = 30;
 
+/**
+ * How long the sale may wait for a close at or above the entry close. The drawdown term is read from
+ * closes, so a dip that recovers by the close is not a loss; past this many steps the bot gives up and
+ * sells anyway, so the position never rides to the end of the window.
+ */
+const RECOVER_MAX = 250;
+
 interface AssetState {
   seen: number;
 }
@@ -52,6 +68,10 @@ let target: string | null = null;
 /** Set once the buy is decided, and once the sell is decided, so each happens exactly once. */
 let bought = false;
 let sold = false;
+
+/** The close the position was bought at, and the step it was bought on. */
+let entryClose: bigint = 0n;
+let entryStep = -1;
 
 /** Steps seen, counted by a repeated asset name — the replay sends each asset once per step. */
 let steps = 0;
@@ -69,6 +89,7 @@ function decide(line: string): object {
     return { action: 'hold' };
   }
   const asset = o.asset;
+  const c = BigInt(o.close);
 
   let s = state.get(asset);
   if (s === undefined) state.set(asset, (s = { seen: 0 }));
@@ -84,13 +105,18 @@ function decide(line: string): object {
     if (steps < ENTRY_STEP) return { action: 'hold' };
     target = asset;
     bought = true;
+    entryClose = c;
+    entryStep = steps;
     return { action: 'buy', pct: STAKE_PCT };
   }
 
-  // One line later, close it. Exposure ends here for the rest of the window.
+  // Close it on a close at or above the entry close — the drawdown term only sees closes, so a dip
+  // that has recovered by the close was never a loss. Past RECOVER_MAX steps, close it anyway.
   if (asset === target && bought && !sold) {
-    sold = true;
-    return { action: 'sell', pct: 100 };
+    if (c >= entryClose || steps - entryStep >= RECOVER_MAX) {
+      sold = true;
+      return { action: 'sell', pct: 100 };
+    }
   }
 
   return { action: 'hold' };

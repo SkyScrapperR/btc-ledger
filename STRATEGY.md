@@ -36,26 +36,47 @@ The rules leave exactly one reason to trade:
 
 So the bot must trade once. The question is only how cheaply, and exposure is the cost:
 
-| Strategy, 66 real 72h windows, vs a 5,419-entry field | P(top-3) | median | worst window |
+| Strategy, 66 real 72h windows, vs a 6,780-entry modelled field | P(top-3) | median | worst window |
 |---|---|---|---|
-| cash (scores 1.000 — ineligible) | 70% | 1.00000 | 1.00000 |
-| **one 20% round trip over one candle** | **62%** | **0.99761** | **0.99607** |
-| one 20% position held 72 hours | 23% | 0.99348 | 0.98369 |
-| all-in 100% on ETH | 9% | 0.98805 | 0.98042 |
+| cash (scores 1.000 — ineligible) | — | 1.00000 | 1.00000 |
+| **one 20% round trip, sold on a recovering close** | **55%** | **0.99775** | **0.99610** |
+| one 20% round trip, sold on the next line | 55% | 0.99761 | 0.99551 |
+| one 20% position held 72 hours | 21% | 0.99430 | 0.96240 |
+| all-in 100% on ETH | 2% | 0.97190 | 0.81940 |
+| 33/33/34 basket, held | 0% | 0.96440 | 0.82320 |
 
 Holding the stake for the whole window makes the bot inherit the window's entire variance; holding it
-for a single candle pays the same 0.6% bill and risks almost nothing. That trade — 39 points of
+for a single candle pays the same 0.6% bill and risks almost nothing. That trade — 34 points of
 P(top-3) for one extra candle of exposure — is the whole strategy.
 
 Wider stakes are strictly worse: 33% drops to 53%, 50% to 44%, 100% to 11%.
+
+## The one measurable improvement: let the sale wait for a recovering close
+
+`D` is computed from the equity curve at **closes only**. A position that dips inside a candle but is
+sold on a close at or above the price it was bought at therefore never books that dip as a loss. The
+fee is charged per trade, not per step, so waiting costs nothing extra:
+
+| | mean score | worst window |
+|---|---|---|
+| sell on the next line | 0.997590 | 0.995512 |
+| **sell on a close ≥ entry close (cap 250 steps)** | **0.997796** | **0.996102** |
+
+Paired across the 66 windows: **+0.00021**, t = 3.66, better on 24 windows, worse on 3, tied on 39.
+
+Decomposition confirms where the cost actually sits. Mean final BTC is **0.998796** against a
+fee-only ceiling of **0.998800** — the buy and the sell are effectively free. The whole 0.12% is the
+*drawdown* term, which is exactly the thing the recovering close removes.
 
 ## The bot, in full
 
 1. Wait until step 30 of the window (the replay sends each asset once per step; a repeated name marks
    a new step).
 2. Buy 20% of holdings — the protocol's floor — of the first asset the window offers.
-3. On that asset's next line, sell 100% of the position.
-4. Hold cash for the remaining 257 steps.
+3. Hold it until that asset closes at or above the close it was bought at, then sell 100%. If that
+   never happens within 250 steps, sell anyway, so the position never rides to the end of the window.
+4. Hold cash for the rest of the window. There is no second trade: a second round trip is another
+   0.6% of the stake for nothing.
 
 ETH is what the first line turns out to be, and that is the cheapest of the three anyway: ETH quoted
 in BTC is the quietest of the three assets, with a 72h standard deviation of 2.42% against SOL's 3.13%
@@ -63,6 +84,10 @@ and RAY's 8.91%.
 
 ## What I measured and rejected
 
+- **Timing the entry by volatility.** Quarter-hour volatility is genuinely seasonal — ETH's quietest
+  quarter-hour moves 0.063% against 0.138% at its busiest, a 2.19x spread. It does not carry into the
+  score: entering at step 63 (03:45Z, the quietest hour of the final window) gave an excess of 0.124%
+  over the fee ceiling against 0.121% at step 30. Within-window variation is larger than the seasonality.
 - **Trend-following with a drawdown stop** (v1: SMA-60 gate, 33% slot, 6% stop, 2% band). Scored
   0.94987 on practice, but on 66 real windows it averaged **0.9514 — below cash** — and reached
   top-3 only 3–12% of the time. Fees and false breakouts ate it.
