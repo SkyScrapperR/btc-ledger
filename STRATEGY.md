@@ -385,6 +385,34 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## How close this is to the theoretical ceiling
+
+The competition forces a trade, and a trade costs 0.3%. That fee is not a loss the bot can trade its way
+out of — it is a floor on the drawdown, and the drawdown is half the score. At the 20% minimum stake:
+
+| quantity | value (pBTC) |
+|---|---|
+| equity at start | 1,000,000,000,000 |
+| spent on the 20% buy | 200,000,000,000 |
+| value received after the 0.3% fee | 199,400,000,000 |
+| equity immediately after the buy | 999,400,000,000 |
+| **drawdown floor** | **600 ppm** |
+
+So no eligible entry can score better than `1.0 × (1 − 0.000600) = 0.999400` unless it earns back more than
+the fee through the position itself. This entry scores **998734983601**, which is 0.998735 — **99.93% of
+that ceiling**. Its drawdown is 632 ppm against a floor of 600: **32 ppm of exposure above the unavoidable
+minimum**, or 5.3% more than the fee alone.
+
+That is the honest shape of the problem. The remaining 0.07% cannot be recovered without a directional edge,
+because closing the gap requires final BTC above 1.0006 — more than the starting capital — which means the
+position must gain more than the round-trip fee on a market that the section above shows is not
+predictable. Every entry above this one on the board is reaching past that ceiling by taking the risk this
+entry declines; the board's leader at 1.111909 needs its 12.6% oversized position to have gained roughly
+63% on the position, which is a directional outcome, not a technique.
+
+The practical target this defines: **0.999400 is the best an eligible, non-directional entry can do**, and
+this entry is 0.000665 short of it. That gap is the entire remaining headroom.
+
 ## Where this entry actually sits on the board
 
 With 6,800 entries carrying scores, the field's shape is worth recording, because it is the strongest
