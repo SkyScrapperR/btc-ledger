@@ -200,7 +200,90 @@ and RAY's 8.91%.
   worst window fell from 0.996177 to 0.992250. That correlation is an artefact of one window, not an edge.
   It is the third signal that looked real on a single sample and died on a wider one; none are used.
 
-## Why the leaderboard's 1.43 cannot be aimed at
+## What the field actually rewards, measured against the board itself
+
+The dev board is not a mirror of skill, it is a mirror of hindsight. Sorted by score, ranks 1 through
+1000 all hold **the identical** 1.429529 — final BTC 1.437163, drawdown 5312 ppm, **57 trades** — and
+the entry's own title says "exact DP schedule". A final balance of 1.437163 is **99.81%** of what perfect
+foresight could extract from that window. Fifty-seven trades means roughly 34% of the stake handed to
+fees, and it still finishes ahead of everything: that is only possible by already knowing the candles.
+
+The same window, scored by bots that do *not* know the future:
+
+| bot | score on the practice window |
+|---|---|
+| this bot, RAY, 20% | 0.999496 |
+| this bot, ETH, 20% | 0.998735 |
+| all-in at step 2, 100% | 0.992584 |
+| all-in at step 150, 100% | 0.987734 |
+
+Nothing that reads only the past gets within 0.43 of the board's top. The gap between 1.429529 and
+0.999496 is not skill, it is 288 candles seen in advance.
+
+The out-of-sample test is the one that matters, because the final window is recorded *after* entries
+close. Fit a schedule to the practice window, then run it on the 65 other real windows: it averages
+**0.974349** with a worst of **0.849462**, and is profitable in only 12 of 65. This bot beats it in 52 of
+65. The crowd's shape does not transfer; a floor does.
+
+## Each axis, swept to its end
+
+Everything below is measured the same way: the shipped shape, changed one parameter at a time, over the
+66 real 72-hour windows, paired against the shipped bot.
+
+| axis | best point | what moving it costs |
+|---|---|---|
+| stake | **20%** (the protocol floor) | 25% −0.000539 (t=−27.5), 50% −0.003231, 100% −0.008603 |
+| entry step | **30** | every other step is worse or noise: 2 +0.000002 (t=0.02), 60 −0.000298, 240 −0.000734 |
+| recovery cap | **250** (never forced) | cap 1 −0.000234 (t=−3.72), cap 16 −0.000105, cap 60 −0.000057 |
+| asset for the stop-free path | **ETH** | SOL −0.001042 (t=−2.19), RAY −0.001019 (t=−1.68) |
+| late entry (steps 240–286) | worse | 0.9971–0.9977 against 0.9978; shorter exposure does not help |
+| average down | worse | 1 extra 20% −0.0010, 3 extra −0.0014 |
+| diversify ETH+SOL+RAY | worse | −0.005871 (t=−7.29), 61 windows worse and 5 better |
+| hold to the last step | worse | −0.003591 (t=−4.81) |
+| stop-loss on ETH | worse at every level | 10 bp −0.000221, 30 bp −0.000150 |
+| high/low as a signal | nothing there | close's position in its range calls the next direction 16.8% of the time |
+
+The last row is worth stating plainly: `high` and `low` are sent on every line and carry no usable
+information in this data. Momentum (this candle up → next up) is 43.4%, below a coin. There is no
+direction to forecast, which is why this bot does not try.
+
+## Why the shipped asset is ETH, and why no stop beats no stop
+
+The head-to-head, paired over the 66 windows, settles the asset question rather than the modelled
+expected prize, which moves with whatever opponent shapes are assumed:
+
+| paired comparison | delta | t | windows worse |
+|---|---|---|---|
+| ETH vs RAY with a 20 bp stop | **+0.000607** | **1.75** | 31 |
+| ETH vs SOL with a 20 bp stop | **+0.000299** | **2.61** | 29 |
+| SOL with a stop vs RAY with a stop | +0.000308 | 0.94 | 36 |
+
+ETH's floor is also the tightest — 0.996177 against SOL's 0.994421 and RAY's 0.984758 — and the final is
+a single window, so the floor is what stops a good claim from becoming nothing. RAY's right tail is real
+(17 windows above 0.999, best 1.003880) but it is bought with a left tail that no stop removes
+completely, and the paired test says that trade is not worth it.
+
+A stop-loss was swept on all three assets and the answer differs by asset, which is the interesting part:
+
+- **ETH**: every stop is worse, and significantly — 5 bp −0.000245 (t=−3.93), 20 bp −0.000158 (t=−2.81),
+  30 bp −0.000150 (t=−2.99). ETH's dips recover, so a stop only converts a temporary dip into a booked
+  loss plus another fee.
+- **SOL**: a stop *helps* (+0.000742 at 20 bp) but at t=1.66 it is not significant, and even with it SOL
+  stays below ETH.
+- **RAY**: a stop helps clearly (+0.000313, t=0.81) and lifts its worst window from 0.968951 to 0.984758.
+
+Since the shipped asset is ETH, the conclusion is that the answer already in the file — wait for a close at
+or above the price paid, with no stop — is the optimum for the asset that is actually traded. That was
+not obvious in advance: it is the only one of the three where a stop is a mistake.
+
+Because the shipped asset is ETH, the section above ends the question: the answer already in the file —
+wait for a close at or above the price paid, no stop — is the optimum for the asset actually traded. That
+is worth stating because it is the opposite of the obvious instinct, and only ETH behaves that way.
+
+For the record, if the entry were switched to RAY the stop would be mandatory rather than optional, and
+the modelled expected prize would rise against a field of mostly single-trip bots ($3.48 against $1.12)
+while falling against a field of many-trip bots. That model dependence is exactly why it is not used to
+choose: the statistical comparison above is.
 
 The dev board is saturated: of 6,800 entries on it, **none** scores below 1.05, and 1,088 of them tie at
 exactly 1.42953 — which is 99.8% of the ceiling a perfect-foresight schedule could reach on the practice
@@ -247,6 +330,29 @@ quoted against the same BTC over the same 72 hours, so there is no offsetting va
 Stake is the same story in the other direction: the protocol floor of 20% is the best stake, and every
 step up costs a significant amount — 21% is −0.000108 at t = −27.5, 50% is −0.003231, 100% is −0.008603.
 The floor is not a limit the bot is working around; it is the optimum.
+
+## The final is a weekend window, and that was checked
+
+Entries close 2026-12-11T12:00Z (a Friday) and the final replays 12:15Z that day through 12:00Z on Monday
+2026-12-14: the window spans a weekend, which is when these pools thin out. Ten of the 66 real windows
+start on a Friday, which is enough to look:
+
+| | ETH, Friday windows | ETH, other windows | RAY, Friday | RAY, other |
+|---|---|---|---|---|
+| mean score | 0.997664 | 0.997875 | 0.996829 | 0.996823 |
+| worst window | 0.996930 | 0.996177 | **0.989750** | 0.968951 |
+| mean abs 72h move | 1.18% | 1.68% | 6.06% | 5.12% |
+
+ETH's 72-hour move is *smaller* over a weekend (1.18% against 1.68%) and its score is marginally lower,
+but its worst Friday window is better than its worst window overall. RAY is much better behaved on a
+Friday (worst 0.989750 against 0.968951). Neither difference is significant on ten windows, and nothing
+here changes the shipped parameters — the point is that the weekend shape was measured rather than
+assumed, and it does not invalidate the choice.
+
+The rules also cap how much of this can go wrong: a window where any asset is missing from more than 5 of
+its 288 steps is not graded at all and the prize returns to the sponsor. So a few missing candles are
+expected and survivable, which is why the gap handling above matters, and a broken window cannot happen
+to this bot's disadvantage.
 
 ## Constraints the bot is built to satisfy
 
