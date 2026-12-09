@@ -385,6 +385,29 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## What a big directional bet would have scored, and why it is not taken
+
+The practice window rose: ETH +9.25%, SOL +6.88%, RAY +8.95% from first open to last close, and the best
+single long in it was RAY at 1.1409x gross. That is why the board's cheapest honest-looking entry — 68
+identical 2-trade submissions from one handle, "deep-dip sniper", final BTC 1.125245 — scores 1.111909.
+It is not a schedule; it is one big position held through a rally.
+
+That shape was then run on all 66 real windows:
+
+| shape | mean | median | worst | windows above 1.11 | windows beating this bot |
+|---|---|---|---|---|---|
+| RAY, 100%, buy 28 hold 223 | 0.9433 | 0.9477 | **0.7139** | 1 of 66 | 12 of 66 |
+| RAY, 100%, buy 2 hold 285 | 0.9393 | 0.9545 | **0.7000** | 3 of 66 | 9 of 66 |
+| ETH, 100%, buy 30 hold 200 | 0.9740 | 0.9740 | **0.8603** | 0 of 66 | 11 of 66 |
+| ETH, 50%, buy 28 hold 223 | 0.9852 | 0.9867 | 0.9228 | 0 of 66 | 10 of 66 |
+| **this bot** | **0.9978** | **0.9977** | **0.9962** | 0 of 66 | — |
+
+The 1.11 shape is a bet on the window going up. It reaches that score in 0 to 3 of 66 windows and loses
+two thirds of the stake when it is wrong; its worst window is 0.70. ETH's window direction is not
+predictable either — it ends above its start in **32 of 66**, which is a coin. There is no reading of the
+data under which taking that risk repeatedly beats a floored 0.9978, and the scoring is a product, not a
+sum: a 0.70 window does not average away.
+
 ## Constraints the bot is built to satisfy
 
 - Deterministic: no clock, network, random source or environment read — the two graded runs match.
