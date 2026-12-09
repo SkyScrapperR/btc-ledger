@@ -385,6 +385,30 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## Where this entry actually sits on the board
+
+With 6,800 entries carrying scores, the field's shape is worth recording, because it is the strongest
+argument that the cautious approach is not a timid compromise but an unoccupied position.
+
+Trade counts are planted in multiples of 34 — 68, 272, 408, 680, 170 — so the board is roughly **34 base
+strategies with about 200 variants each**, not 6,800 independent attempts. Only **68 entries (1.0%) place
+two trades or fewer**. Every one of them is a variant of the same family, and the best of that family scores
+1.111909 with final BTC 1.125244 against this entry's 0.999367 — a 12.6% larger position, taken as a
+single bet on a window that rose. On the 66 real windows that shape averages 0.94 to 0.97 with a worst
+window near 0.70, and its 1.11 is reached in at most 3 of 66.
+
+So the picture is: **99% of the field trades three times or more**, repeatedly timing a market that this
+document shows is not predictable, and the remaining 1% is a single overfit family. No entry on the board
+matches this one's final BTC, and none of the 68 cautious entries trades one asset and holds it to a
+single round trip. The gap between 0.9987 and 1.11 is not a capability gap; it is the price of a bet
+this entry declines to make, and the measurement says declining it is right.
+
+Two consequences worth stating plainly, because they set an honest expectation: on the practice window this
+entry sits below the display leaders, and it may sit below them on the final too if that window happens to
+trend hard. What it will not do is finish near 0.70, which is what the aggressive shapes do when the window
+turns. Over one draw of 72 hours the leaders can win; the floor is what this entry is buying, and the worst
+window measured across 66 is 0.996177.
+
 ## The result does not depend on a regime
 
 A strategy that holds up on average can still be a bet on one market condition. Grouping the same 66
