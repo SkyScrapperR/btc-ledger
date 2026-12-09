@@ -385,6 +385,56 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## Parameter choices, each decided out of sample
+
+Every knob below was set by measuring it on 66 real 72-hour windows, not on the practice window. The
+practice score rises in several cases where the out-of-sample mean falls, which is exactly the overfit this
+method is meant to catch; where they disagree, the out-of-sample mean wins because the practice window does
+not rank.
+
+**Entry asset — ETH.** 20% stake, round trip, entry at step 30:
+
+| entry asset | mean | median | worst window | dev score |
+|---|---|---|---|---|
+| **ETH** | **0.997843** | 0.997747 | **0.996177** | 998734983601 |
+| SOL | 0.996802 | 0.997853 | 0.975975 | 998479663685 |
+| RAY | 0.996824 | 0.997839 | 0.968951 | 999495838039 |
+
+Paired over the windows, ETH − SOL = **+0.001042 (t = 2.19)**, ETH − RAY = +0.001019 (t = 1.68). RAY scores
+highest on the practice window and has the worst tail of the three, which is the same trade-off as above.
+
+**Exit threshold — 0 bp over the fill basis.** The exit is filled at the *next* open, and that open differs
+from the close that triggered it: across 56,826 consecutive pairs, `open[s+1]` equals `close[s]` in only
+26.26% of cases, is lower in **37.70%**, with a mean absolute gap of 6.59 bp. Requiring a margin over the
+basis looks like it protects the profit but does not, because it delays the exit; the round trip already
+costs 60 bp in fees, and a threshold wide enough to cover them moves the exit into worse prices:
+
+| exit threshold over basis | mean | worst window | dev score |
+|---|---|---|---|
+| **0 bp (ships)** | **0.997843** | **0.996177** | 998734983601 |
+| +20 bp | 0.997667 | 0.988967 | 998734983601 |
+| +60 bp | 0.997160 | 0.984939 | 999593945283 |
+| +200 bp | 0.995186 | 0.981528 | 1001756607219 |
+
+The +20 bp variant beats the shipped one in 42 of 66 windows and still loses on average: it wins small and
+loses big, and the score is a product. The +200 bp variant has the best dev score of all and the worst mean.
+Both are the trap, visible only because both sides were measured.
+
+**Selling at the fill step instead of one step later — rejected.** Recording the basis and selling in the
+same decision looks like it removes a step of exposure, and it removes a step of profit too: paired delta
+**−0.000055 (t = −1.70)**, 13 windows better, 18 worse, dev falls from 998734983601 to 998065846015.
+
+**One trade with no sell, relying on the end-of-window liquidation — rejected.** The rules sell any
+position still held at its latest close with the same 0.3% fee, so this is legal and costs one fee instead
+of two. Best variant (entry at step 270, ETH): mean 0.997680, worst 0.990626, beating the shipped bot in
+only 35 of 66 windows. The extra exposure to the close is larger than the fee it saves.
+
+**An extra 20% leg near the end — rejected, and it is the clearest overfit demonstration here.** Adding one
+more stake at step 286, never sold, raises the practice score to **996877403827 → 1012478810530 at step
+200** but drops the out-of-sample mean to 0.993951 and the worst window to 0.978541, beating the shipped bot
+in only 7 of 66 windows. The dev window rose, the expectation fell. That single contrast is why the practice
+score was not used to choose anything.
+
 ## Why the score cannot be optimised, only hedged
 
 The board's top is dominated by entries that replay a known schedule. Removing the duplicates leaves **161
