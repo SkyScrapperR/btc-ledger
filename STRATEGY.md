@@ -408,6 +408,31 @@ predictable either — it ends above its start in **32 of 66**, which is a coin.
 data under which taking that risk repeatedly beats a floored 0.9978, and the scoring is a product, not a
 sum: a 0.70 window does not average away.
 
+## The floor that matters more than the score: it always trades
+
+The bar is not a scoring detail — an entry with no filled trade ranks below every entry that traded and
+takes no prize, whatever its score. That makes "always places at least one trade" the first property worth
+having, ahead of any amount of score, and it is where most of the field is fragile without knowing it.
+
+Conditional strategies — buy only after a dip, only after a confirmed reversal, only on a regime signal —
+skip windows. Measured on the 66 real windows, "buy when the close is 100 bp under its own 32-step mean,
+sell when it comes back above" produces **zero trades in 8 of 66** windows at a 50% stake, and in **32 of
+66** at ETH, and **59 of 66** when the threshold is widened to 200 bp. In those windows its 1.000000 score
+is worth nothing: it does not rank.
+
+This bot buys unconditionally at step 30. Across the same 66 windows:
+
+| | value |
+|---|---|
+| trades per window | **exactly 2, in all 66** |
+| windows with zero trades | **0 of 66** |
+| windows that place at least one trade | **66 of 66 (100%)** |
+
+The same holds in the dev window: 2 trades, 0 of 864 decisions rejected. This is why the entry does not
+try to be clever about *whether* to trade — it decides *when* to be exposed, once, at a fixed step, and
+then guarantees the position exists. A strategy that sometimes declines to trade is optimising a score it
+may never be allowed to keep.
+
 ## Constraints the bot is built to satisfy
 
 - Deterministic: no clock, network, random source or environment read — the two graded runs match.
