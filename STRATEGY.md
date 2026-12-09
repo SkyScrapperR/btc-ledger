@@ -385,6 +385,33 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## The result does not depend on a regime
+
+A strategy that holds up on average can still be a bet on one market condition. Grouping the same 66
+windows by what the market was actually doing shows the score is flat across all of them:
+
+| slice | windows | mean | worst |
+|---|---|---|---|
+| ETH window rose more than 3% | 7 | 0.997903 | 0.996596 |
+| ETH window flat, −3% to +3% | 57 | 0.997827 | **0.996177** |
+| ETH window fell more than 3% | 2 | **0.998107** | 0.997605 |
+| low-volatility tercile | 22 | 0.997783 | 0.996568 |
+| high-volatility tercile | 22 | 0.997975 | 0.996177 |
+| first quarter of the sample | 16 | 0.997637 | 0.996177 |
+| second quarter | 16 | 0.997886 | 0.996596 |
+| third quarter | 16 | 0.997778 | 0.996568 |
+| fourth quarter | 18 | 0.998046 | 0.996930 |
+
+Falling windows score marginally *better* than rising ones, and the highest-volatility tercile is no worse
+than the lowest. The spread across all nine slices is 0.000470 — under five basis points of the starting
+capital. The worst window in the whole sample is 0.996177, a 0.38% loss, and it is a window where ETH fell
+1.54%; there is no slice where the entry gives up more than that. This is what a hedged entry should look
+like: it earns its score from the fee it does not pay and the drawdown it does not take, not from the
+market going its way.
+
+Three windows end above 1.0 (max 1.000127) — slightly more BTC than it started, from a single round trip
+whose exit happened to clear both fees.
+
 ## Parameter choices, each decided out of sample
 
 Every knob below was set by measuring it on 66 real 72-hour windows, not on the practice window. The
