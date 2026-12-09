@@ -10,16 +10,22 @@
  *
  * The rules leave exactly one reason to trade: an entry with no filled trade of its own ranks below
  * every entry that traded and takes no prize. So this bot pays that price, and pays as little of it as
- * the protocol allows: a single 20% position held for a single 15-minute candle, closed at the next
- * line, and then cash for the rest of the window.
+ * the protocol allows: a single 20% position, closed at the first close at or above the price it paid,
+ * and then cash for the rest of the window.
  *
  * Why the sale waits for the OPEN, not the close. The drawdown term D is read from closes, but a buy
- * fills at the NEXT candle's open. Those are two different prices: on the practice window the next open
- * equals the previous close on only 31 of 287 ETH steps (143 gaps up, 113 down). Waiting for a close at
- * or above the price actually paid is the right test, and the line protocol hands the bot that price in
- * the `open` field of the very line its buy is filled on. Across 66 real windows this is worth
- * +0.00005 of score over testing the old close, with a better worst window (0.996177 against 0.996102);
- * at t = 1.39 it is not a significant gain, so it is taken as a free correction rather than a result.
+ * fills at the ASSET'S OWN NEXT open. Those are two different prices: on the practice window the next
+ * open equals the previous close on only 31 of 287 ETH steps (143 gaps up, 113 down). Waiting for a
+ * close at or above the price actually paid is the right test, and the line protocol hands the bot that
+ * price in the `open` field of the very line its buy is filled on. Across 66 real windows this is worth
+ * +0.00025 of score over reading the basis off whichever line came next, with a better worst window
+ * (0.996177 against 0.995512), winning 41 windows against 16.
+ *
+ * Reading the basis off "the next line" is the bug this file used to have. A step's candles arrive in
+ * universe order — ETH, SOL, RAY — so the line after the ETH buy is SOL's, whose open is a different
+ * price in a different asset. Compared against SOL's open, ETH's close always clears it, so the bot sold
+ * after two candles every time and never ran the rule it documents. The basis is now taken only from
+ * the target's own candle, and only on the step the fill lands on.
  *
  * Why one candle is enough. The gap between decision and fill is the whole exposure, and waiting longer
  * only widens the distribution without improving the median. Measured on the same 66 windows: 21% for a
@@ -56,12 +62,6 @@ const BUYING = 1;
 const HOLDING = 2;
 const DONE = 3;
 
-interface AssetState {
-  seen: number;
-}
-
-const state = new Map<string, AssetState>();
-
 /** The assets already answered in the step being read, so a repeated name marks a new step. */
 const inStep = new Set<string>();
 
@@ -71,11 +71,11 @@ let target: string | null = null;
 /** Where the bot is in its single round trip. */
 let phase = BEFORE;
 
-/** The price the buy filled at — the next candle's open, which the protocol sends on that line. */
+/** The price the buy filled at — the target's own open on the step after the decision. */
 let basis: bigint = 0n;
 
-/** The step the buy was decided on, so the wait can be capped. */
-let entryStep = -1;
+/** The step the outstanding buy was decided on, so its fill and its timeout can be found. */
+let buyStep = -1;
 
 /** Steps seen, counted by a repeated asset name — the replay sends each asset once per step. */
 let steps = 0;
@@ -96,9 +96,6 @@ function decide(line: string): object {
   const c = BigInt(o.close);
   const open = typeof o.open === 'string' && /^[0-9]{1,20}$/.test(o.open) ? BigInt(o.open) : c;
 
-  let s = state.get(asset);
-  if (s === undefined) state.set(asset, (s = { seen: 0 }));
-  s.seen += 1;
   if (inStep.has(asset)) {
     steps += 1;
     inStep.clear();
@@ -110,26 +107,31 @@ function decide(line: string): object {
     if (steps < ENTRY_STEP) return { action: 'hold' };
     target = asset;
     phase = BUYING;
-    entryStep = steps;
+    buyStep = steps;
     return { action: 'buy', pct: STAKE_PCT };
   }
 
-  // The buy fills at this line's open, and the protocol sends that open on this very line: it is the
-  // price actually paid, and it is the basis the sale has to clear.
+  // Everything below is about the target's own round trip; the other two assets are never touched.
+  if (asset !== target) return { action: 'hold' };
+
   if (phase === BUYING) {
-    basis = open;
-    phase = HOLDING;
-    return { action: 'hold' };
+    if (steps === buyStep + 1) {
+      // This is the candle the buy filled on, and its open is the price actually paid.
+      basis = open;
+      phase = HOLDING;
+      return { action: 'hold' };
+    }
+    // Still no candle for the target a step after deciding: the order was rejected (no_candle), so
+    // place it again. This keeps the entry from ending the window with zero trades and no rank.
+    buyStep = steps;
+    return { action: 'buy', pct: STAKE_PCT };
   }
 
   // Close on a close at or above the price paid — the drawdown term sees closes, so a dip that has
   // recovered by the close was never a loss. Past RECOVER_MAX steps, close it anyway.
-  if (phase === HOLDING) {
-    if (asset !== target) return { action: 'hold' };
-    if (c >= basis || steps - entryStep >= RECOVER_MAX) {
-      phase = DONE;
-      return { action: 'sell', pct: 100 };
-    }
+  if (phase === HOLDING && (c >= basis || steps - buyStep >= RECOVER_MAX)) {
+    phase = DONE;
+    return { action: 'sell', pct: 100 };
   }
 
   return { action: 'hold' };
