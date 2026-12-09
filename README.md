@@ -16,21 +16,31 @@ node main.ts
 ```
 
 The bot speaks the kit's line protocol on stdin/stdout. Nothing else is printed, no network is read and
-no clock is consulted, so the two runs the grader makes always agree. Local grade: **score 1012230127666
-pBTC**, final 1016173330440, worst drawdown 3880 millionths, 1 trade, 0 of 864 decisions rejected,
-replay reproduced byte for byte.
+no clock is consulted, so the two runs the grader makes always agree. Local grade: **score 998734983601
+pBTC**, final 999367291641, worst drawdown 632 millionths, 2 trades (one round trip), 0 of 864 decisions
+rejected, replay reproduced byte for byte.
+
+That grade is 669 millionths of pBTC better than the previous build's 998065846015, and the difference is
+a real bug rather than a tuning: the sale used to be tested against the open of whichever candle line came
+next, which after an ETH buy is **SOL's** — a different price in a different asset — so the exit condition
+was true every time and the recovery rule never ran. The basis now comes from the target's own fill candle.
 
 ## Why one small stake and then cash
 
 The score is `F × (1 − D)`, and that product has a risk-free optimum at exactly 1.000: cash never draws
 down. Since an entry with no filled trade takes no prize, the cheapest way to be ranked is to pay for one
 small trade and stop. See [STRATEGY.md](STRATEGY.md) for the measurements — 66 real 72-hour windows cut
-from 200 days of Binance candles, evaluated against a field of 200 long bots.
+from 200 days of candles, evaluated against a field of 200 long bots.
 
 The point that decides it: dozens of practice-board entries hold the *identical* score, and I solved the
 optimal hindsight schedule for the practice window by dynamic programming — it yields 1.4404, so those
 entries are at 99.8% of what perfect foresight allows. They are fitted to a window the final will never
 repeat. This entry is not trying to win that board.
+
+And it could not, even in principle: across the 66 real windows a 72-hour move reaches +43% — the return
+1.43 would require — exactly **once**, on RAY, the most volatile asset. All-in from step 0 on any single
+asset averages *below cash* (0.9723 ETH, 0.9642 SOL, 0.9391 RAY). Diversifying, averaging down and holding
+to the end were each measured and each is worse than this one round trip; those tables are in STRATEGY.md.
 
 ## Files
 

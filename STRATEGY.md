@@ -118,27 +118,44 @@ protocol sends exactly that: the `open` field of the line the buy is filled on.
 
 | | mean score | worst window |
 |---|---|---|
-| sell on the next line | 0.997590 | 0.995512 |
+| sell on the next line | 0.997609 | 0.995661 |
 | sell on a close ≥ the entry close (the wrong basis) | 0.997796 | 0.996102 |
 | **sell on a close ≥ the price filled at** | **0.997843** | **0.996177** |
 
-Paired against the close-basis version: +0.00005, t = 1.39 (20 windows better, 15 worse, 31 tied). That
-is not a significant gain, so it is taken as a free correction rather than as a result: it never loses
-the worst window, and it tests the right number.
+Paired against "sell on the next line": +0.000234 with **41 windows better and 16 worse**, t = 3.72.
+Against the close-basis version the gain is smaller (+0.00005, t = 1.39, 20 better 15 worse 31 tied) and
+is taken as a free correction rather than a result: it never loses the worst window, and it tests the
+right number.
 
-Decomposition confirms where the cost sits. Mean final BTC is **0.998796** against a fee-only ceiling of
-**0.998800** — the buy and the sell are effectively free. The whole 0.12% is the *drawdown* term, which
-is exactly what the recovering close removes.
+That first row is not a stylistic choice, it is the bug this bot used to ship. A step's candles arrive in
+universe order — ETH, SOL, RAY — so the line after the ETH buy is **SOL's**, and its open is a different
+price in a different asset (7.3e13 against ETH's 1.67e15). Compared against SOL's open, ETH's close
+always clears it, so the bot sold after two candles every time and never ran the recovery rule at all.
+Reading the basis off whichever line came next scored 0.997590; reading it off the target's own fill
+candle scores 0.997843. The dev grade moved from 998065846015 to 998734983601, and its drawdown from 967
+ppm to 632.
+
+Decomposition confirms where the cost sits, now measured across all 66 real windows rather than one
+sample. Mean final BTC is **0.999016** against a fee-only ceiling of **0.998800** — so the round trip is
+not merely free, it is profitable: in **62 of 66** windows the final balance ends *above* what two fee
+legs would leave, because the rule waits for a close at or above the price paid before selling. Mean
+one-minus-drawdown is **0.998826**, worst 0.997297. The drawdown term, not the fee, is what is left, and
+that is exactly what the recovering close removes.
+
+The dev window itself is a middling draw: 632 ppm of drawdown, a final balance of 999367291641 and a
+score of **998734983601**.
 
 ## The bot, in full
 
 1. Wait until step 30 of the window (the replay sends each asset once per step; a repeated name marks
    a new step).
 2. Buy 20% of holdings — the protocol's floor — of the first asset the window offers. It is ETH.
-3. On the next line, read that line's `open`: that is the price the buy filled at. Hold the position
-   until the asset closes at or above it, then sell 100%. If that never happens within 250 steps, sell
-   anyway, so the position never rides to the end of the window.
-4. Hold cash for the rest of the window. There is no second trade: a second round trip is another
+3. On the **target's own** next candle, read that line's `open`: that is the price the buy filled at.
+   (It must be the target's own candle: the line after ETH is SOL's, whose open is a different price in
+   a different asset. A buy whose candle never arrives was rejected `no_candle`, so it is re-placed.)
+4. Hold the position until the asset closes at or above it, then sell 100%. If that never happens within
+   250 steps, sell anyway, so the position never rides to the end of the window.
+5. Hold cash for the rest of the window. There is no second trade: a second round trip is another
    0.12% of the stake and measured strictly worse.
 
 ETH is what the first line turns out to be, and that is the cheapest of the three anyway: ETH quoted
@@ -179,6 +196,54 @@ and RAY's 8.91%.
   the 66 real windows "buy only after a down candle" scored 0.997748 against 0.997843 blind, and its
   worst window fell from 0.996177 to 0.992250. That correlation is an artefact of one window, not an edge.
   It is the third signal that looked real on a single sample and died on a wider one; none are used.
+
+## Why the leaderboard's 1.43 cannot be aimed at
+
+The dev board is saturated: of 6,800 entries on it, **none** scores below 1.05, and 1,088 of them tie at
+exactly 1.42953 — which is 99.8% of the ceiling a perfect-foresight schedule could reach on the practice
+window (1.4404). Every entry above this bot is a schedule fitted to the candles that were already known
+when it was written. The final window is recorded *after* entries close, so the question that matters is
+not "how did they fit the past" but "how big can a 72-hour move actually be".
+
+Measured over the same 66 real 200-day windows:
+
+| asset | worst 72h | median 72h | best 72h | p90 |
+|---|---|---|---|---|
+| ETH | −7.83% | −0.14% | +12.41% | +3.05% |
+| SOL | −7.56% | −0.11% | +11.52% | +4.41% |
+| RAY | −10.90% | +0.49% | +46.40% | +10.89% |
+
+Only **1 of 66** windows contains a +43% move, and it is RAY — the most volatile asset, and the one a
+fitted schedule would have to have picked in advance. All-in from step 0 on a single asset, paying the fee
+once, scores a mean of 0.9723 (ETH), 0.9642 (SOL) and 0.9391 (RAY) across the 66 windows, with medians of
+0.9708, 0.9657 and 0.9536 — all below cash. A bot that has to beat 1.43 needs the final window to contain
+a one-way move the historical record produces about once in 66 tries, and needs to have been positioned
+for it before it started. That is not a target, it is a lottery ticket, and its cost is real: chasing it
+gives up a floor of 0.9987 on the window that actually gets scored.
+
+## Diversification, averaging down, and holding to the end — all measured, all worse
+
+Every path that raises the final balance also raises the drawdown, and the drawdown is the larger of the
+two. Measured against this bot's 0.997843 mean / 0.996177 worst:
+
+| shape | mean | worst |
+|---|---|---|
+| this bot (one 20% ETH round trip) | **0.997843** | **0.996177** |
+| ETH + SOL, 20% each | 0.994726 | 0.973992 |
+| ETH + RAY, 20% each | 0.994889 | 0.967196 |
+| SOL + RAY, 20% each | 0.993918 | 0.962875 |
+| all three, 20% each | 0.991972 | 0.961126 |
+| average down, 1 extra 20% | 0.996888 | 0.992364 |
+| average down, 3 extra 20% | 0.996446 | 0.986532 |
+| hold ETH to the last step | 0.994252 | 0.964408 |
+
+Diversifying across all three costs −0.0059 (t = −7.29, 61 windows worse and 5 better). Each extra
+position pays another 0.12% of its stake in fees and widens the drawdown term, and the three assets are
+quoted against the same BTC over the same 72 hours, so there is no offsetting variance to collect.
+
+Stake is the same story in the other direction: the protocol floor of 20% is the best stake, and every
+step up costs a significant amount — 21% is −0.000108 at t = −27.5, 50% is −0.003231, 100% is −0.008603.
+The floor is not a limit the bot is working around; it is the optimum.
 
 ## Constraints the bot is built to satisfy
 
