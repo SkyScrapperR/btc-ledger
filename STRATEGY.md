@@ -385,6 +385,39 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## Why the score cannot be optimised, only hedged
+
+The board's top is dominated by entries that replay a known schedule. Removing the duplicates leaves **161
+distinct strategies across 6,800 entries**, and the top 12 signatures collapse further: nine of them share
+final BTC 1.437163 to the digit and differ only in trade count — the same DP or MILP optimum over the same
+practice window, split differently. Their titles say so: "exact DP schedule", "MILP Optimal Schedule",
+"practice-window schedule". A schedule that knows the window is worth 1.437163; knowing it is the entire
+advantage.
+
+The question that decides whether that advantage could be approached honestly is whether the window's
+direction is visible before the decisions that depend on it. It is not. Taking the first 30 steps of every
+window and asset — 198 samples over 66 windows — and correlating them with the realised return from step 30
+to step 288:
+
+| feature of the first 30 steps | correlation with the return after step 30 |
+|---|---|
+| 30-step return | −0.1087 |
+| last 5-step return | −0.1182 |
+| 15-step return | −0.0485 |
+| gap from its own 30-step mean | −0.1196 |
+| realised volatility | +0.1889 |
+| position inside the early high–low range | −0.0873 |
+
+Every one is noise. Splitting the same samples by early momentum is the direct test, and it fails in the
+direction that would matter: after a positive first 30 steps the forward return averages **+0.480%**, after
+a negative one **+0.810%** — the "wrong" sign, with a difference of −0.330% against a standard error of
+0.799%, **t = −0.41**. There is no signal to trade on.
+
+That is the whole argument, in one line: the score is maximised by knowing the window, the window is not
+knowable from anything available before the decision, so the optimum reachable without an oracle is the
+one that maximises *expected* score — guarantee a trade, keep the stake small, and floor the drawdown. This
+entry is that optimum, reached by rejecting alternatives rather than by fitting a maximum.
+
 ## What a big directional bet would have scored, and why it is not taken
 
 The practice window rose: ETH +9.25%, SOL +6.88%, RAY +8.95% from first open to last close, and the best
