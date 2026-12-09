@@ -147,12 +147,15 @@ score of **998734983601**.
 
 ## The bot, in full
 
-1. Wait until step 30 of the window (the replay sends each asset once per step; a repeated name marks
-   a new step).
-2. Buy 20% of holdings — the protocol's floor — of the first asset the window offers. It is ETH.
-3. On the **target's own** next candle, read that line's `open`: that is the price the buy filled at.
-   (It must be the target's own candle: the line after ETH is SOL's, whose open is a different price in
-   a different asset. A buy whose candle never arrives was rejected `no_candle`, so it is re-placed.)
+1. Read the step from each line's `t` — the closes are exactly 15 minutes apart, so the step index is
+   exact whether or not every asset has a candle there.
+2. At step 30, buy 20% of holdings — the protocol's floor — of the first asset the window offers. It is
+   ETH.
+3. One step later, on the target's own candle, read that line's `open`: that is the price the buy filled
+   at. (It must be the target's own candle: the line after ETH is SOL's, whose open is a different price
+   in a different asset. If two steps pass with no candle for the target, that order was rejected
+   `no_candle`; it is re-placed, and if the target never returns at all the bot trades whatever asset the
+   window does offer, because a window with no filled trade is unranked and worth nothing.)
 4. Hold the position until the asset closes at or above it, then sell 100%. If that never happens within
    250 steps, sell anyway, so the position never rides to the end of the window.
 5. Hold cash for the rest of the window. There is no second trade: a second round trip is another
@@ -248,6 +251,16 @@ The floor is not a limit the bot is working around; it is the optimum.
 ## Constraints the bot is built to satisfy
 
 - Deterministic: no clock, network, random source or environment read — the two graded runs match.
+- **Survives a gap in the window.** The dev window has `gaps: 0` on all four series, so a missing
+  candle is invisible here and only shows up when it matters — in the scored window. Two bugs came out
+  of testing it. Reading the basis off "the next line" was one; counting steps by "an asset name
+  repeated" was the other, and it was worse: with the first asset of a step absent the boundary is
+  invisible, every later step index is off by one, and a buy that was rejected `no_candle` is mistaken
+  for a filled one. Measured on eleven gap scenarios, the old shape ended with **zero trades and no
+  rank** in three of them — a total loss, not a low score. Steps are now read from the line's `t`, which
+  is on every line and 15 minutes apart whatever is missing, and a target that never comes back is
+  swapped for an asset that does. All eleven scenarios now place a trade, and the clean-window score is
+  unchanged at 998734983601.
 - Under the sandbox: one stdout line per stdin line, nothing above 64 KiB, well inside 300 s (the whole
   run is a few hundred arithmetic operations).
 - At least one filled trade, which is the whole point of the single round trip.
