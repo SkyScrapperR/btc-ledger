@@ -92,6 +92,7 @@ function decide(line: string): object {
   } catch {
     return { action: 'hold' };
   }
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return { action: 'hold' };
   const o = v as { asset?: unknown; t?: unknown; close?: unknown; open?: unknown };
   if (typeof o.asset !== 'string' || typeof o.close !== 'string' || !/^[0-9]{1,20}$/.test(o.close)) {
     return { action: 'hold' };
