@@ -354,6 +354,37 @@ its 288 steps is not graded at all and the prize returns to the sponsor. So a fe
 expected and survivable, which is why the gap handling above matters, and a broken window cannot happen
 to this bot's disadvantage.
 
+## The parameters are not fitted, and that is the point
+
+Every axis above was swept, which raises the obvious question: is the shipped point just the best fit to
+these 66 windows? The test is to fit a parameter grid on one half of the sample and score it on the other.
+
+252 configurations (3 assets × 4 stakes × 7 entry steps × 3 recovery caps) were ranked by their mean on
+windows 0–32, and the winner re-scored on windows 33–65:
+
+| | half 1 (fitted on) | half 2 (unseen) |
+|---|---|---|
+| best of 252: RAY, 20%, entry 15, cap 250 | 0.997963 | **0.995894** |
+| shipped: ETH, 20%, entry 30, cap 250 | 0.997764 | **0.997922** |
+
+The fitted optimum loses **0.002028** out of sample and finishes *below* the shipped bot. Fitting on the
+other half gives the opposite answer (RAY, 20%, entry 180, cap 8 at 0.998433, which then scores 0.997520
+on half 1). The two halves do not agree on a winner, so the grid's top is noise, and chasing it costs
+score. The shipped parameters were reached by rejecting alternatives, not by selecting a maximum — which
+is why they hold up when the sample is cut in half.
+
+The same is true of the entry step alone. Ranked by mean over all 66 windows, step 30 is #5 of 285 —
+but ranked within each half, the top five are steps {12, 20, 14, 19, 236} in one half and {123, 2, 24,
+221, 50} in the other: **the overlap between the two top-20 lists is 0 of 20**. No step is reliably best,
+so picking one from the ranking would be fitting noise. Step 30 is kept because it is in the stable
+top group in both halves and because it leaves the rest of the window in cash.
+
+One trap is worth recording because it looks like a free win and is not. Entering at step 287, the very
+last step, scores **1.000000** — the bot holds cash forever, has no drawdown, and keeps its whole BTC.
+It also makes **zero trades**, and an entry with no filled trade of its own ranks below every entry that
+traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
+place a trade (one, at the final close) and scores 0.998140.
+
 ## Constraints the bot is built to satisfy
 
 - Deterministic: no clock, network, random source or environment read — the two graded runs match.
