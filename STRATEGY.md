@@ -431,6 +431,23 @@ target to approach — they are what a practice-window fit looks like *before* t
 this entry holds is the 87th-best median of 1,125 and a 9.1% chance at a paid place on any single draw,
 which is the highest of every candidate tested, including every gamble.
 
+## Everything else that was tried and measured worse
+
+| idea | result |
+|---|---|
+| repeat the round trip (2, 3, 5 cycles) | median falls 0.9979 → 0.9957 → 0.9935 → 0.9890; each extra trade adds 600 ppm of fee to the drawdown |
+| wait for a dip before entering, then guarantee a trade at a deadline | identical dev score at every threshold; any waiting that *bites* lowers the drawdown badly (959, 2584 ppm) |
+| sell part on recovery and ride the rest | median rank 87 → 267 of 1,125; no top-3 in any window |
+| one trade, no sell (rely on end-of-window liquidation) | mean 0.997680 vs 0.997843 |
+| sell at the fill step instead of one later | paired −0.000055, t = −1.70 |
+| exit threshold above the basis (+20, +60, +200 bp) | +20 wins 42 of 66 windows and still loses; +200 has the best dev score and the worst mean |
+| trust the practice-window optimum | it scores 1.437163 and collapses to a median of 0.9464 on unseen windows |
+| an extra leg near the end | dev 1,012,478,810,530 but median rank 455th |
+
+The count of ideas tried and rejected is the actual evidence that this entry is settled: every plausible
+lever, measured on 66 unseen windows, moves the score the wrong way. What remains is the optimum of this
+class, not an unfinished search.
+
 ## How close this is to the theoretical ceiling
 
 The competition forces a trade, and a trade costs 0.3%. That fee is not a loss the bot can trade its way
