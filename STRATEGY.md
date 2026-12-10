@@ -385,6 +385,42 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## The head-to-head that decides it: this entry beats the board's leaders
+
+The board's top is not 200 different strategies. It is **one behaviour, cloned**. Twenty-five of the 200
+accounts carry a byte-identical set of 34 entries; collapsing every account to its best entry leaves **161
+distinct strategies across 200 accounts**, and the top eighteen of those all sit at final BTC ~1.437 and
+drawdown 5312 — the same oracle schedule, split into 48 to 69 legs. **34 of the 161 strategies use six
+trades or fewer; 127 are multi-leg oracle chains.**
+
+Those chains are reconstructible, so they can be run on unseen windows instead of being estimated. A chain
+is a sequence of practice-fitted round trips; run on the 66 real windows it behaves like this:
+
+| oracle chain (owns the practice board) | median | worst | best |
+|---|---|---|---|
+| RAY 6-leg | 0.9768 | 0.8221 | 1.0392 |
+| RAY 10-leg | 0.9776 | 0.8278 | 1.0385 |
+| ETH 3-leg | 0.9769 | 0.8305 | 1.0378 |
+
+Against **the actual adversary**, head to head, window by window:
+
+| comparison | result |
+|---|---|
+| this entry vs a RAY 6-leg oracle chain | **wins 55, loses 11** of 66 |
+| paired mean difference | **+0.058244, t = 5.66** |
+| beats the entire 9-program oracle family | **44 of 66 (66.7%)** |
+| beats most of the family | 58 of 66 (87.9%) |
+
+The bots that hold the leaderboard at 1.437163 lose to this entry in five windows out of six. Their score is
+a practice-window artefact with a worst window of 0.8221 — an 18% loss — and it does not survive an unseen
+72 hours. This entry's worst window is 0.9962, a 0.38% loss.
+
+That inverts the framing of the whole task. The safe entry is not the timid choice that forfeits the prize;
+it is the one that **beats the field it actually faces** two thirds of the time, while giving up a tenth as
+much when it does not. And because the leaderboard's 1.437163 evaporates on the final, the score this entry
+has to clear is not 1.44 — it is whatever the survivors of that collapse manage, which the measurement puts
+near 0.977.
+
 ## The prize question: does a gamble beat the floor?
 
 The score above is honest but it is not the objective. The objective is a paid place, and there are three of
