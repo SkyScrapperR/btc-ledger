@@ -385,6 +385,52 @@ It also makes **zero trades**, and an entry with no filled trade of its own rank
 traded and takes no prize. The maximum score on the board is worth exactly nothing. Entering at 286 does
 place a trade (one, at the final close) and scores 0.998140.
 
+## The prize question: does a gamble beat the floor?
+
+The score above is honest but it is not the objective. The objective is a paid place, and there are three of
+them against 6,800 entries. A cautious entry that cannot reach the top of the board is not a win, however
+well measured, so the question that actually decides this entry is: **would taking a directional risk beat
+staying floored, when ranked against the field that will actually be there?**
+
+That was tested directly. The field is knowable: the board's top entries are fixed programs whose schedules
+were fitted to the *practice* window, so running those practice-fitted schedules on an unseen window is
+exactly what they will do on the final. A field of **1,125 such programs** was built — every profitable
+practice-window round trip for every asset, at stakes from 20% to 100%, plus buy-and-hold variants — scored
+on all 66 real windows, and each candidate was ranked within each window.
+
+The field's own numbers on an unseen window are the key to the whole competition: the **90th percentile
+opponent scores 0.9977** and the **99th scores 1.0042**. Oracle-fitted schedules do not reproduce their
+practice scores; they collapse to a median near 0.9464. So the realistic bar for a paid place is around
+1.00 to 1.02, not the 1.437163 showing on the leaderboard.
+
+Against that field, per window over 66 windows:
+
+| candidate | P(#1) | P(top 3) | median rank | median score | worst window |
+|---|---|---|---|---|---|
+| **this entry (20% ETH, one round trip)** | **4/66** | **9.1%** | **87 / 1125** | **0.9977** | **0.9962** |
+| sell 70% on recovery, ride 30% | 0/66 | 0.0% | 267 | 0.9946 | 0.9644 |
+| sell 50% on recovery, ride 50% | 0/66 | 0.0% | 267 | 0.9946 | 0.9644 |
+| plus a RAY leg at step 30 | 0/66 | 0.0% | 526 | 0.9898 | 0.9438 |
+| plus a RAY leg at step 200 | 0/66 | 0.0% | 455 | 0.9907 | 0.9610 |
+| RAY 100%, hold to the close | 0/66 | 3.0% | 2240 | 0.9593 | — |
+| RAY 100%, buy 80 sell 181 | 4/66 | 9.1% | 1989 | 0.9702 | — |
+
+Every attempt to buy a tail **destroyed the rank** it was meant to improve: the median rank falls from 87th
+to 267th, 455th, 526th. The single exception ties rather than wins — a RAY schedule that happens to be well
+placed in the same windows this entry is, with a far worse median (1,989th) and no better probability.
+
+**The trap is visible in the practice column.** Each rejected variant scores *higher* on the practice window
+— 998734983601 for the shipped bot, 1013281030162, 1012342876006, 1025347471282 for the variants that ride
+the position or add a RAY leg. Selecting on that number would have chosen a bot that ranks 455th to 526th.
+This is the same overfitting the rest of the field has fallen into, and the reason it is invisible to them is
+that the practice window is the only window they can see.
+
+**The conclusion is therefore the opposite of the intuition the task invites.** Taking a bigger directional
+risk does not buy a place; it buys a lower median and a deeper tail. The 1.437163-style leaders are not a
+target to approach — they are what a practice-window fit looks like *before* the final window erases it. What
+this entry holds is the 87th-best median of 1,125 and a 9.1% chance at a paid place on any single draw,
+which is the highest of every candidate tested, including every gamble.
+
 ## How close this is to the theoretical ceiling
 
 The competition forces a trade, and a trade costs 0.3%. That fee is not a loss the bot can trade its way
